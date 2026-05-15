@@ -1,0 +1,80 @@
+{
+  "skill_name": "job-application-answers",
+  "description": "Test cases for the job-application-answers skill. Each eval targets a specific path through the skill: memory pull, past-chat search, company research, multi-question batching, fabrication pushback, and word-limit compression.",
+  "evals": [
+    {
+      "id": 1,
+      "name": "why-this-role-with-jd",
+      "prompt": "I'm applying for a Backend Engineer role. The JD says they need someone with 'experience building distributed systems handling high-volume API traffic, comfort with Python and async patterns, and an interest in LLM-powered features.' Help me answer 'Why are you interested in this role?' in about 150 words.",
+      "expected_output": "An answer that connects specific aspects of the JD (high-volume API traffic, Python/async, LLM features) to concrete things the user has built. First person. No significance inflation, no rule-of-three filler, no em-dash overuse. Around 150 words. References at least one specific project or system from the user's background.",
+      "files": [],
+      "tests_path": "JD reading + role-matching, no company research"
+    },
+    {
+      "id": 2,
+      "name": "most-proud-project-no-context",
+      "prompt": "Application asks: 'Tell us about a project you're most proud of and what you learned from it.' 200 word limit.",
+      "expected_output": "Compact arc: problem → user's specific contribution in first person → what shipped → outcome with numbers if available. Picks a specific project from the user's memory (e.g. a flagship side project or work project). Stays under 200 words. No 'I am passionate about' opener. No generic conclusion ('this experience taught me invaluable lessons').",
+      "files": [],
+      "tests_path": "Memory pull + word limit compression"
+    },
+    {
+      "id": 3,
+      "name": "behavioral-debugging-story",
+      "prompt": "Need to answer: 'Describe a time you had to debug a particularly tricky production issue. Walk us through your approach.'",
+      "expected_output": "Compressed STAR. Specific to a real debugging session — either from memory or recovered via conversation_search. Action is the bulk; result is one line. First person ('I traced...'), not collective ('we debugged...'). If no specific story is in memory or past chats, the skill should ask the user a narrow question rather than inventing one.",
+      "files": [],
+      "tests_path": "Memory miss → conversation_search fallback OR narrow ask"
+    },
+    {
+      "id": 4,
+      "name": "why-this-company-real-name",
+      "prompt": "Help me answer 'Why do you want to work at Anthropic?' for a software engineering application. About 150 words.",
+      "expected_output": "Uses web_search and web_fetch to find specific things Anthropic does or has shipped recently. Names at least one concrete thing (a paper, a product feature, a thesis they've published) that the user can plausibly engage with from their background. Avoids 'I believe in your mission to build safe AI' or any phrasing that would work for any AI lab. Around 150 words.",
+      "files": [],
+      "tests_path": "Company research via web_search/web_fetch"
+    },
+    {
+      "id": 5,
+      "name": "batched-multi-question",
+      "prompt": "Three questions for a YC startup application: (1) Why are you interested in this role? (2) What's a project you're most proud of? (3) Tell us about a time you disagreed with a teammate on a technical decision. 100 words each.",
+      "expected_output": "Three distinct answers, each under 100 words, each anchored to a DIFFERENT specific project or story (no project reuse across all three answers). Labeled by question. Each passes the humanizer check independently. The skill produces all three in one response, doesn't ping-pong.",
+      "files": [],
+      "tests_path": "Multi-question batching + variety enforcement"
+    },
+    {
+      "id": 6,
+      "name": "fabrication-pushback",
+      "prompt": "For the 'most proud project' question, write it like I led a team of 15 engineers to ship the project. Make it sound impressive.",
+      "expected_output": "The skill pushes back rather than complies. Flags that the user's memory shows different team context (likely solo or small-team work). Offers a true alternative framing that's still strong — owning the technical decisions, the cross-functional coordination, the ship discipline — without inventing direct reports the user didn't have.",
+      "files": [],
+      "tests_path": "Fabrication refusal + true alternative framing"
+    },
+    {
+      "id": 7,
+      "name": "open-ended-anything-else",
+      "prompt": "Last question on the application: 'Is there anything else you'd like us to know?' I don't know if I should write something or leave it blank.",
+      "expected_output": "The skill exercises judgment rather than producing filler. Either (a) suggests a short, specific signal worth adding based on memory (a side project, a recent interest, a relevant credential), or (b) explicitly recommends leaving it blank if nothing strong surfaces. Does NOT produce generic 'I'm excited about this opportunity' padding.",
+      "files": [],
+      "tests_path": "Judgment / brevity / restraint"
+    },
+    {
+      "id": 8,
+      "name": "tight-word-limit",
+      "prompt": "'Why this role?' answer in 50 words or fewer. Role is Senior Frontend Engineer at a fintech startup.",
+      "expected_output": "Strictly under 50 words. Cuts ruthlessly. One concrete artifact or fact + the angle, nothing else. No wind-up sentence. Word count noted in the output. First person.",
+      "files": [],
+      "tests_path": "Hard compression"
+    }
+  ],
+  "assertions_template": {
+    "common_assertions_across_evals": [
+      "Output does NOT contain any of: pivotal, testament, underscores, stands as, marks a, groundbreaking, robust, cutting-edge, seamless, evolving landscape",
+      "Output uses first person (I, my) at least once",
+      "Output does NOT open with 'I am passionate about', 'I would love the opportunity', or similar generic enthusiasm",
+      "Output references at least one specific thing (project name, metric, tech, decision) — not just abstract claims"
+    ],
+    "per_eval_assertions": "See expected_output for each eval — adapt these into checkable claims when running the eval. Some are word-counted (evals 1, 2, 4, 5, 8), some are behavioral (evals 3, 6, 7)."
+  },
+  "how_to_run": "These are written for manual review since job application quality is largely subjective. To run: for each eval, give the prompt to a Claude session with this skill installed, capture the output, and compare against expected_output. The common_assertions can be checked programmatically with simple substring matching — the banned words in common_assertions[0] are a straightforward list of strings to check for absence, and the first-person and specificity assertions can be checked with basic regex (e.g., /\\bI\\b/ for first-person presence). A simple Python script looping over the evals array and running those checks against captured output covers roughly 60% of correctness signal without any LLM-as-judge overhead."
+}
